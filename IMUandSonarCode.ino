@@ -1,11 +1,23 @@
 #include <Adafruit_MPU6050.h>
 #include <Adafruit_Sensor.h>
 #include <Wire.h>
+#include <RunningMedian.h>
 
 Adafruit_MPU6050 mpu; // imu/mpu SDA GPIO8, SCL GPIO 9
-const int pwPin = 7; // sonar pin 7
+const int pwPin = 7; // sonar pw pin 7
 float gyroXoffset, gyroYoffset, gyroZoffset, accelXoffset, accelYoffset, accelZoffset, tOffset;
 sensors_event_t a, g, t;
+int i;
+
+const float driftTolerance = 0.1;
+const float medianOf = 5;
+RunningMedian accelX = RunningMedian(medianOf);
+RunningMedian accelY = RunningMedian(medianOf);
+RunningMedian accelZ = RunningMedian(medianOf);
+RunningMedian gyroX = RunningMedian(medianOf);
+RunningMedian gyroY = RunningMedian(medianOf);
+RunningMedian gyroZ = RunningMedian(medianOf);
+RunningMedian sonar = RunningMedian(medianOf);
 
 void setup() {
   Serial.begin(115200);
@@ -34,40 +46,48 @@ void setup() {
 }
 
 void loop() {
-  long pulseDuration = pulseIn(pwPin, HIGH);
-  
-  mpu.getEvent(&a, &g, &t);
-
-  float accelX = a.acceleration.x - accelXoffset;
-  float accelY = a.acceleration.y - accelYoffset;
-  float accelZ = a.acceleration.z - accelZoffset;
-  float gyroX = g.gyro.x - gyroXoffset;
-  float gyroY = g.gyro.y - gyroYoffset;
-  float gyroZ = g.gyro.z - gyroZoffset;
   float time = t.timestamp - tOffset;
-
-  // change 0.1 to what makes sense for tolerance for drift
-  if (accelX < 0.1 && accelX > -0.1) accelXoffset = a.acceleration.x;
-  if (accelY < 0.1 && accelY > -0.1) accelYoffset = a.acceleration.y;
-  if (accelZ < 0.1 && accelZ > -0.1) accelZoffset = a.acceleration.z;
+  
+  for (i=0; i<medianOf; i++) {
+    long pulseDuration = pulseIn(pwPin, HIGH);
+    mpu.getEvent(&a, &g, &t);
+    accelX.add(a.acceleration.x - accelXoffset);
+    accelY.add(a.acceleration.y - accelYoffset);
+    accelZ.add(a.acceleration.z - accelZoffset);
+    gyroX.add(g.gyro.x - gyroXoffset);
+    gyroY.add(g.gyro.y - gyroYoffset);
+    gyroZ.add(g.gyro.z - gyroZoffset);
+    sonar.add(pulseDuration / 58.0 / 2.54);
+    delay(100);
+  }
+  
+  // change driftTolerance to what makes sense for tolerance for drift
+  if (accelX.getMedian() < driftTolerance && accelX.getMedian() > -driftTolerance) accelXoffset = a.acceleration.x;
+  if (accelY.getMedian() < driftTolerance && accelY.getMedian() > -driftTolerance) accelYoffset = a.acceleration.y;
+  if (accelZ.getMedian() < driftTolerance && accelZ.getMedian() > -driftTolerance) accelZoffset = a.acceleration.z;
 
   // someone implement velocity calculations
-
-  float distanceIn = pulseDuration / 58.0 / 2.54;
 
   // rather than printing all this figure out what values need noise output
   Serial.println(time);
 
-  Serial.print("Accel (m/s^2)  X="); Serial.print(accelX);
-  Serial.print(" Y="); Serial.print(accelY);
-  Serial.print(" Z="); Serial.println(accelZ);
+  Serial.print("Accel (m/s^2)  X="); Serial.print(accelX.getMedian());
+  Serial.print(" Y="); Serial.print(accelY.getMedian());
+  Serial.print(" Z="); Serial.println(accelZ.getMedian());
 
-  Serial.print("Gyro  (rad/s)  X="); Serial.print(gyroX);
-  Serial.print(" Y="); Serial.print(gyroY);
-  Serial.print(" Z="); Serial.println(gyroZ);
+  Serial.print("Gyro  (rad/s)  X="); Serial.print(gyroX.getMedian());
+  Serial.print(" Y="); Serial.print(gyroY.getMedian());
+  Serial.print(" Z="); Serial.println(gyroZ.getMedian());
 
-  Serial.print("Sonar (in): "); Serial.println(distanceIn);
+  Serial.print("Sonar (in): "); Serial.println(sonar.getMedian());
   Serial.println();
 
-  delay(100);
+  accelX.clear();
+  accelY.clear();
+  accelZ.clear();
+  gyroX.clear();
+  gyroY.clear();
+  gyroZ.clear();
+  sonar.clear();
+
 }
