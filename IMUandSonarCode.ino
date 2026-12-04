@@ -16,7 +16,7 @@ const unsigned long HAPTIC_DURATION_MS = 3000;
 
 const float SONAR_TRIGGER_IN    = 36;  // trigger if object closer than this (inches)
 const float ACCEL_TRIGGER       = 3.0;   // trigger if |accel| exceeds this (m/s^2)
-const float VELOCITY_TRIGGER    = 4;   // trigger if |velocity| exceeds this (m/s)
+const float VELOCITY_TRIGGER    = 6;   // trigger if |velocity| exceeds this (m/s)
 const unsigned long COOLDOWN_MS = 5000;  // minimum time between triggers
 
 HardwareSerial mySoftwareSerial(2);
@@ -29,7 +29,7 @@ float gyroXoffset, gyroYoffset, gyroZoffset, accelXoffset, accelYoffset, accelZo
 sensors_event_t a, g, t;
 int time_incrementer = 0;
 
-const float driftTolerance = 0.2;
+const float driftTolerance = 0.3;
 const int medianOf = 5;
 RunningMedian accelX = RunningMedian(medianOf);
 RunningMedian accelY = RunningMedian(medianOf);
@@ -52,6 +52,7 @@ void triggerAudio(const char* reason) {
 
   Serial.print(">>> TRIGGERED by: ");
   Serial.println(reason);
+  
 
   digitalWrite(PIN_HAPTICS, HIGH);
   hapticStartTime = millis();
@@ -135,9 +136,9 @@ void loop() {
   float az = accelZ.getMedian();
 
   // Deadband to suppress drift
-  if (ax < driftTolerance && ax > -driftTolerance) ax = 0;
-  if (ay < driftTolerance && ay > -driftTolerance) ay = 0;
-  if (az < driftTolerance && az > -driftTolerance) az = 0;
+  if (ax < driftTolerance && ax > -driftTolerance) {accelXoffset = ax; ax = 0;}
+  if (ay < driftTolerance && ay > -driftTolerance) {accelYoffset = ay; ay = 0;}
+  if (az < driftTolerance && az > -driftTolerance) {accelZoffset = az; az = 0;}
 
   // Integrate acceleration -> velocity
   velocity_x += ax * dt;
@@ -172,6 +173,7 @@ void loop() {
       velocity_z = 0;
       last_velocity_timez = millis();
     }
+    
   } else {
     last_velocity_timez = millis();
   }
@@ -179,12 +181,16 @@ void loop() {
 //Triggering the audio
   if (sonar.getCount() >= medianOf && sonar.getMedian() < SONAR_TRIGGER_IN) {
     triggerAudio("sonar distance");
-  } else if (fabs(ax) > ACCEL_TRIGGER) {
-    triggerAudio("x acceleration");
+  } else if (fabs(ax) > ACCEL_TRIGGER
+  ) {
+    //triggerAudio("x acceleration");
+    Serial.println("acceleration triggered");
   } else if (fabs(velocity_x) > VELOCITY_TRIGGER) {
+    Serial.print("velocity: "); Serial.println(velocity_x);
+    Serial.print("acceleration: "); Serial.println(ax);
     triggerAudio("x velocity");
   }
-  else if (sonar.getCount() >= medianOf && sonar.getMedian()*0.0254/velocity_x <= 1.5)
+  else if (sonar.getCount() >= medianOf && sonar.getMedian()*0.0254/velocity_x <= 1.5 && velocity_x != 0)
 
   if (time_incrementer >= 500) {
     Serial.print("Accel (m/s^2)  X="); Serial.print(ax);
