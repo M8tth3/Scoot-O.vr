@@ -24,7 +24,7 @@ DFRobotDFPlayerMini myDFPlayer;
 unsigned long lastTriggerTime = 0;
 bool hasTriggered = false;
 
-Adafruit_MPU6050 mpu;// imu/mpu SDA GPIO8, SCL GPIO 9
+Adafruit_MPU6050 mpu; // See MPU pins above
 float gyroXoffset, gyroYoffset, gyroZoffset, accelXoffset, accelYoffset, accelZoffset, tOffset;
 sensors_event_t a, g, t;
 int time_incrementer = 0;
@@ -178,19 +178,18 @@ void loop() {
     last_velocity_timez = millis();
   }
 
-//Triggering the audio
-  if (sonar.getCount() >= medianOf && sonar.getMedian() < SONAR_TRIGGER_IN) {
+  //Triggering the audio
+  if (sonar.getCount() >= medianOf && sonar.getMedian() < SONAR_TRIGGER_IN) { // trigger if close object
     triggerAudio("sonar distance");
-  } else if (fabs(ax) > ACCEL_TRIGGER
-  ) {
+  } else if (fabs(ax) > ACCEL_TRIGGER) { // trigger if large acceleration/deceleration
     //triggerAudio("x acceleration");
     Serial.println("acceleration triggered");
-  } else if (fabs(velocity_x) > VELOCITY_TRIGGER) {
+  } else if (fabs(velocity_x) > VELOCITY_TRIGGER) { // trigger if high speed
     Serial.print("velocity: "); Serial.println(velocity_x);
     Serial.print("acceleration: "); Serial.println(ax);
     triggerAudio("x velocity");
-  }
-  else if (sonar.getCount() >= medianOf && sonar.getMedian()*0.0254/velocity_x <= 1.5 && velocity_x != 0)
+  } // trigger if less than 1.5 seconds until hitting object
+  else if (sonar.getCount() >= medianOf && sonar.getMedian()*0.0254/velocity_x <= 1.5 && velocity_x != 0) 
 
   if (time_incrementer >= 500) {
     Serial.print("Accel (m/s^2)  X="); Serial.print(ax);
