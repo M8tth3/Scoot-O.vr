@@ -1,3 +1,1 @@
 # Scoot-O.vr
-
-meow
